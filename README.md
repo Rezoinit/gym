@@ -8,6 +8,8 @@ A minimal, offline gym and nutrition log, in Persian with English exercise names
 
 - **Today**: the day's exercises. Each one has a figure with the working muscle in orange, side and front views with guide lines, set buttons, a weight field and a round set/rest timer.
 - **Food**: meal photos and manual entries, with calorie and protein totals against a daily target.
+  Photos taken offline wait in a queue on the phone. Once online, each one is sent to the
+  Gemini API (free tier) for a calorie and protein estimate, and the result is saved on the phone.
 - **Log**: the 14-day calibration grid, body-scan numbers and day history.
 - **Words**: a small English gym glossary.
 
@@ -22,7 +24,8 @@ Everything personal stays **on the device** where the app is used:
 | --- | --- |
 | Sets, weights, checklists, notes, body scans | the browser's `localStorage` on the phone |
 | Meal photos | the browser's IndexedDB on the phone |
-| API keys (for example `GEMINI_API_KEY`) | an environment variable or a local `.env`, never in code |
+| Gemini API key | pasted once in the app (Food → settings), saved in the phone's `localStorage`, never in code |
+| Other API keys (for scripts) | an environment variable or a local `.env`, never in code |
 | Exports, backups, raw generated frames | a local folder such as `private/` or `frames/`, ignored by git |
 
 `.gitignore` blocks keys, `.env` files, personal data folders and photo formats

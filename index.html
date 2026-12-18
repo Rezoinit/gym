@@ -161,7 +161,7 @@ th{color:var(--soft);font-weight:600}
  <section id="v-food" class="view" hidden>
   <div class="w sec">
    <h2>غذای امروز</h2>
-   <p class="lead">موقع غذا خوردن عکس بگیر. اگه آنلاین نیستی، عکس روی گوشی می‌مونه و بعداً که اینترنت داشتی، کالری و پروتئینش تخمین زده می‌شه.</p>
+   <p class="lead">موقع غذا خوردن عکس بگیر. اگه آنلاین نیستی، عکس توی صف روی گوشی می‌مونه و وقتی اینترنت وصل شد، خودکار کالری و پروتئینش تخمین زده می‌شه.</p>
    <div class="tot" id="tot"></div>
    <input id="note" placeholder="توضیح کوتاه (اختیاری): مثلاً ۲۰۰ گرم مرغ با برنج">
    <div class="acts">
@@ -172,6 +172,14 @@ th{color:var(--soft);font-weight:600}
    <p class="muted" id="estInfo"></p>
    <div class="meals" id="meals"></div>
    <p class="muted">تخمین از روی عکس تقریبیه. هر عددی رو که اشتباه بود، خودت درستش کن.</p>
+   <details class="more" id="aiSet">
+    <summary>تنظیمات تخمین خودکار (Gemini)</summary>
+    <p class="muted">کلید API رو از Google AI Studio بگیر (Get API key) و یه بار اینجا بذار. کلید فقط روی همین گوشی ذخیره می‌شه و هیچ‌وقت توی کد یا گیت‌هاب نمی‌ره. عکس‌ها فقط برای تخمین به Gemini فرستاده می‌شن و نتیجه روی همین گوشی می‌مونه.</p>
+    <label class="kg">کلید API <input id="gKey" type="password" autocomplete="off" spellcheck="false" class="en" placeholder="AIza…" style="width:220px"></label>
+    <label class="kg">مدل <input id="gModel" class="en" spellcheck="false" style="width:220px"></label>
+    <div class="acts"><button class="btn pri" type="button" id="gSave">ذخیره</button><button class="btn" type="button" id="gClear">پاک کردن کلید</button></div>
+    <p class="muted" id="gInfo"></p>
+   </details>
   </div>
  </section>
 
@@ -559,19 +567,50 @@ async function renderMeals(){
  for(const im of box.querySelectorAll('img[data-img]')){const b=await iget(im.dataset.img);if(b)im.src=URL.createObjectURL(b);else im.style.visibility='hidden'}
  estState();
 }
-let sample=null,busyEst=false;
-function estState(){const n=S.meals.filter(m=>m.status==='pending'&&m.hasImg).length;const b=$('#estimate');b.hidden=!n;b.textContent=`تخمین کالری (${fa(n)} عکس)`;const ok=sample&&navigator.onLine&&!busyEst;b.disabled=!ok;$('#estInfo').textContent=n?(busyEst?'در حال تخمین…':(ok?'':(sample?'وقتی آنلاین شدی، دکمه‌ی تخمین فعال می‌شه.':'تخمین خودکار فعلاً فعال نیست؛ کالری و پروتئین رو دستی وارد کن.'))):''}
+/* ---------- photo estimation queue (Gemini) ----------
+   Meals with status 'pending' and a photo form the offline queue. When the
+   device is online and a key is set, they are sent one by one and the result
+   is saved into the local data. The key lives only in this device's storage. */
+const GKEY='rep.gemini',GDEF='gemini-2.5-flash',GFALL=['gemini-2.5-flash','gemini-3.5-flash','gemini-2.5-flash-lite'];
+let G={key:'',model:GDEF};try{G={...G,...JSON.parse(localStorage.getItem(GKEY)||'{}')}}catch(e){}
+const gSave=()=>{try{localStorage.setItem(GKEY,JSON.stringify(G))}catch(e){}};
+let busyEst=false,estErr='',estHold=0;
+const queued=()=>S.meals.filter(m=>m.status==='pending'&&m.hasImg);
+function estState(){const n=queued().length;const b=$('#estimate');b.hidden=!n;b.textContent=`تخمین کالری (${fa(n)} عکس)`;
+ const ok=G.key&&navigator.onLine&&!busyEst;b.disabled=!ok;
+ $('#estInfo').textContent=!n?'':busyEst?'در حال تخمین…':!G.key?'برای تخمین خودکار، کلید Gemini رو توی تنظیمات پایین صفحه بذار. تا اون موقع عکس‌ها توی صف می‌مونن.':!navigator.onLine?`${fa(n)} عکس توی صف؛ وقتی آنلاین شدی خودکار فرستاده می‌شن.`:(estErr||'')}
+const b64=blob=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(blob)});
+async function gemini(model,blob,note){
+ const prompt=`Estimate the nutrition of the meal in this photo for a fitness log. The person's note (may be empty): "${(note||'').replace(/"/g,"'")}". Estimate the whole portion visible. Reply with JSON only: {"name_fa": short Persian name of the food, "kcal": integer, "protein_g": integer, "carbs_g": integer, "fat_g": integer, "confidence": "low" | "medium" | "high"}`;
+ const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':G.key},
+  body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:blob.type||'image/jpeg',data:await b64(blob)}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})});
+ if(!res.ok){const e=new Error('http '+res.status);e.status=res.status;throw e}
+ const j=await res.json();const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+ return JSON.parse(t.replace(/^```(json)?|```$/g,'').trim())}
+async function estimateQueue(){
+ if(busyEst||!G.key||!navigator.onLine||Date.now()<estHold||!queued().length)return;
+ busyEst=true;estErr='';estState();
+ try{for(const m of queued()){const b=await iget(m.id);if(!b){m.status='manual';mark('meals',m.id);continue}
+  let r=null;const models=[G.model,...GFALL.filter(x=>x!==G.model)];
+  for(const md of models){try{r=await gemini(md,b,m.desc);if(md!==G.model){G.model=md;gSave()}break}catch(e){if(e.status===404)continue;throw e}}
+  if(!r)throw Object.assign(new Error('no model'),{status:404});
+  m.name=String(r?.name_fa||'').slice(0,60);m.kcal=Math.round(num(r?.kcal)??0);m.p=Math.round(num(r?.protein_g)??0);m.c=Math.round(num(r?.carbs_g)??0);m.f=Math.round(num(r?.fat_g)??0);m.conf=String(r?.confidence||'');m.status='est';mark('meals',m.id);renderTotals()}}
+ catch(e){const st=e.status;
+  if(st===400||st===401||st===403){estErr='کلید Gemini قبول نشد. توی تنظیمات چکش کن.';estHold=Date.now()+36e5}
+  else if(st===429){estErr='سقف رایگان Gemini پر شده؛ یه کم بعد خودکار دوباره امتحان می‌کنه.';estHold=Date.now()+12e4}
+  else if(st===404){estErr='مدل Gemini پیدا نشد. اسم مدل رو توی تنظیمات عوض کن.';estHold=Date.now()+36e5}
+  else{estErr='ارتباط با Gemini برقرار نشد؛ عکس‌ها توی صف می‌مونن.';estHold=Date.now()+3e4}}
+ busyEst=false;if(!$('#v-food').hidden)renderMeals();else estState()}
+$('#estimate').addEventListener('click',()=>{estHold=0;estimateQueue()});
+function gInfo(){$('#gKey').value='';$('#gKey').placeholder=G.key?'•••• '+G.key.slice(-4):'AIza…';$('#gModel').value=G.model;$('#gInfo').textContent=G.key?'کلید ذخیره شده (فقط روی همین دستگاه).':'هنوز کلیدی ذخیره نشده.'}
+$('#gSave').addEventListener('click',()=>{const k=$('#gKey').value.trim();if(k)G.key=k;G.model=$('#gModel').value.trim()||GDEF;gSave();estHold=0;estErr='';gInfo();estState();toast('ذخیره شد');estimateQueue()});
+$('#gClear').addEventListener('click',()=>{G.key='';gSave();gInfo();estState();toast('کلید پاک شد')});
+gInfo();setInterval(estimateQueue,30000);setTimeout(estimateQueue,1500);
 $('#cam').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let blob;try{blob=await shrink(f)}catch(err){toast('عکس باز نشد');return}
- const id='m'+Date.now();await iput(id,blob);S.meals.push({id,date:TODAY,ts:Date.now(),desc:$('#note').value.trim(),name:'',kcal:null,p:null,status:'pending',hasImg:true});$('#note').value='';mark('meals',id);renderMeals();toast('عکس ذخیره شد')});
+ const id='m'+Date.now();await iput(id,blob);S.meals.push({id,date:TODAY,ts:Date.now(),desc:$('#note').value.trim(),name:'',kcal:null,p:null,status:'pending',hasImg:true});$('#note').value='';mark('meals',id);renderMeals();toast(navigator.onLine?'عکس ذخیره شد':'عکس توی صف ذخیره شد');estimateQueue()});
 $('#addManual').addEventListener('click',()=>{const id='m'+Date.now();S.meals.push({id,date:TODAY,ts:Date.now(),desc:$('#note').value.trim(),name:'',kcal:null,p:null,status:'manual'});$('#note').value='';mark('meals',id);renderMeals()});
 $('#meals').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const m=S.meals.find(m=>m.id===e.target.closest('.meal').dataset.m);if(!m)return;m[k]=num(e.target.value);if(m.status==='pending'&&m.kcal!=null)m.status='manual';mark('meals',m.id);renderTotals()});
 $('#meals').addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;const id=e.target.closest('.meal').dataset.m;S.meals=S.meals.filter(m=>m.id!==id);idel(id);mark('meals',id);renderMeals()});
-$('#estimate').addEventListener('click',async()=>{if(!sample||busyEst)return;busyEst=true;estState();
- for(const m of S.meals.filter(m=>m.status==='pending'&&m.hasImg)){const b=await iget(m.id);if(!b){m.status='manual';continue}
-  try{const r=await sample.json(`Estimate the nutrition of the meal in this photo for a fitness log. The person's note (may be empty): "${(m.desc||'').replace(/"/g,"'")}". Estimate the whole portion visible. Reply with JSON only: {"name_fa": short Persian name of the food, "kcal": integer, "protein_g": integer, "carbs_g": integer, "fat_g": integer, "confidence": "low" | "medium" | "high"}`,{images:[b],modelTier:'default'});
-   m.name=String(r?.name_fa||'').slice(0,60);m.kcal=Math.round(num(r?.kcal)??0);m.p=Math.round(num(r?.protein_g)??0);m.c=Math.round(num(r?.carbs_g)??0);m.f=Math.round(num(r?.fat_g)??0);m.conf=String(r?.confidence||'');m.status='est';mark('meals',m.id)}
-  catch(err){if(err&&err.code==='not_granted'){sample=null}toast('تخمین انجام نشد، بعداً دوباره امتحان کن');break}}
- busyEst=false;renderMeals()});
 
 /* ---------- log view ---------- */
 function logged(ds){const d=S.days[ds];return(d&&(Object.values(d.sets||{}).some(a=>(a||[]).some(Boolean))||Object.values(d.checks||{}).some(Boolean)))||mealsOn(ds).length>0}
@@ -610,12 +649,10 @@ async function flush(){if(!db||!navigator.onLine||busy)return;busy=true;
  busy=false;setSync()}
 async function pull(){try{for(const kind of ['days','meals','body']){const snap=await db.collection(kind).get();if(snap.metadata&&snap.metadata.fromCache)continue;for(const d of snap.docs){const v={...d.data()};
   if(kind==='days'){if(!S.days[d.id])S.days[d.id]=v}else if(kind==='meals'){if(!S.meals.some(m=>m.id===d.id))S.meals.push(v)}else if(!S.body.some(b=>b.date===d.id))S.body.push(v)}}save();route()}catch(e){}}
-addEventListener('online',()=>{setSync();flush();estState()});addEventListener('offline',()=>{setSync();estState()});
-// No cloud sync or photo estimation service is connected yet, so both stay off
-// and everything is kept on this device.
+addEventListener('online',()=>{setSync();flush();estHold=0;estimateQueue();estState()});addEventListener('offline',()=>{setSync();estState()});
+// No cloud sync service is connected, so all data stays on this device.
 const use=n=>Promise.resolve(null);
 use('db').then(x=>{db=x;setSync();if(db){pull().then(flush)}}).catch(()=>{});
-use('sample').then(x=>{sample=x;estState()}).catch(()=>{});
 
 /* ---------- routing ---------- */
 const VIEWS=['today','food','log','words'];
