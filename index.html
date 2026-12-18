@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rep</title>
-<meta name="claude:search" content="Rep is a personal bilingual Persian–English gym and nutrition log for a two-week calibration period. Each exercise has a simple animated cartoon figure with the working muscles glowing red, English names and form cues, tappable set buttons and a weight field, plus daily checkboxes for creatine and protein. A food tab logs meal photos and estimates calories and protein, and a history tab tracks days, body scans and a gym glossary.">
+<meta name="description" content="Rep is a personal bilingual Persian–English gym and nutrition log for a two-week calibration period. Each exercise has a simple animated cartoon figure with the working muscles glowing red, English names and form cues, tappable set buttons and a weight field, plus daily checkboxes for creatine and protein. A food tab logs meal photos and estimates calories and protein, and a history tab tracks days, body scans and a gym glossary.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -152,7 +152,7 @@ th{color:var(--soft);font-weight:600}
    <div class="finish">
     <h2>امروز چطور بود؟</h2>
     <div class="feel" id="feel" role="group" aria-label="حس تمرین"></div>
-    <label for="dnote" class="muted">یادداشت برای Claude: درد، خستگی، دستگاهی که پیدا نکردی، ایده برای اپ…</label>
+    <label for="dnote" class="muted">یادداشت: درد، خستگی، دستگاهی که پیدا نکردی، ایده برای اپ…</label>
     <textarea id="dnote" placeholder="مثلاً: زیربغل سیم‌کش رو با ۲۵ کیلو زدم، ست آخر سخت بود."></textarea>
    </div>
   </div>
@@ -190,8 +190,8 @@ th{color:var(--soft);font-weight:600}
    </div>
    <div class="scroll"><table id="bodyT"></table></div>
    <h2 style="font-size:24px">روزهای ثبت‌شده</h2>
-   <div class="acts"><button class="btn" type="button" id="copy">کپی خلاصه برای Claude</button></div>
-   <p class="muted">وقتی آنلاین باشی، همه‌چیز خودکار ذخیره می‌شه و Claude خودش می‌تونه بخونه. دکمه‌ی کپی برای وقتیه که بخوای متن رو مستقیم بفرستی.</p>
+   <div class="acts"><button class="btn" type="button" id="copy">کپی خلاصه</button></div>
+   <p class="muted">همه‌چیز روی همین دستگاه ذخیره می‌شه. با دکمه‌ی کپی می‌تونی خلاصه رو هر جا که خواستی بفرستی.</p>
    <div class="hist" id="hist"></div>
   </div>
  </section>
@@ -560,7 +560,7 @@ async function renderMeals(){
  estState();
 }
 let sample=null,busyEst=false;
-function estState(){const n=S.meals.filter(m=>m.status==='pending'&&m.hasImg).length;const b=$('#estimate');b.hidden=!n;b.textContent=`تخمین کالری (${fa(n)} عکس)`;const ok=sample&&navigator.onLine&&!busyEst;b.disabled=!ok;$('#estInfo').textContent=n?(busyEst?'در حال تخمین…':(ok?'':'وقتی آنلاین شدی، دکمه‌ی تخمین فعال می‌شه.')):''}
+function estState(){const n=S.meals.filter(m=>m.status==='pending'&&m.hasImg).length;const b=$('#estimate');b.hidden=!n;b.textContent=`تخمین کالری (${fa(n)} عکس)`;const ok=sample&&navigator.onLine&&!busyEst;b.disabled=!ok;$('#estInfo').textContent=n?(busyEst?'در حال تخمین…':(ok?'':(sample?'وقتی آنلاین شدی، دکمه‌ی تخمین فعال می‌شه.':'تخمین خودکار فعلاً فعال نیست؛ کالری و پروتئین رو دستی وارد کن.'))):''}
 $('#cam').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let blob;try{blob=await shrink(f)}catch(err){toast('عکس باز نشد');return}
  const id='m'+Date.now();await iput(id,blob);S.meals.push({id,date:TODAY,ts:Date.now(),desc:$('#note').value.trim(),name:'',kcal:null,p:null,status:'pending',hasImg:true});$('#note').value='';mark('meals',id);renderMeals();toast('عکس ذخیره شد')});
 $('#addManual').addEventListener('click',()=>{const id='m'+Date.now();S.meals.push({id,date:TODAY,ts:Date.now(),desc:$('#note').value.trim(),name:'',kcal:null,p:null,status:'manual'});$('#note').value='';mark('meals',id);renderMeals()});
@@ -600,9 +600,9 @@ const W2=[['Are you using this?','از این استفاده می‌کنی؟'],[
 $('#gl1').innerHTML=W1.map(([a,b])=>`<div><span class="en" lang="en">${a}</span><span>${b}</span></div>`).join('');
 $('#gl2').innerHTML=W2.map(([a,b])=>`<div><span class="en" lang="en">“${a}”</span><span>${b}</span></div>`).join('');
 
-/* ---------- sync with Claude (db) ---------- */
+/* ---------- optional cloud sync (db) ---------- */
 let db=null,busy=false;
-function setSync(){const el=$('#sync');if(!navigator.onLine)el.textContent='آفلاین — روی گوشی ذخیره می‌شه';else if(!db)el.textContent='ذخیره روی همین دستگاه';else if(S.dirty.length)el.textContent=`در انتظار ذخیره (${fa(S.dirty.length)})`;else el.textContent='ذخیره شد و Claude می‌تونه بخونه'}
+function setSync(){const el=$('#sync');if(!navigator.onLine)el.textContent='آفلاین — روی گوشی ذخیره می‌شه';else if(!db)el.textContent='ذخیره روی همین دستگاه';else if(S.dirty.length)el.textContent=`در انتظار ذخیره (${fa(S.dirty.length)})`;else el.textContent='ذخیره شد'}
 async function flush(){if(!db||!navigator.onLine||busy)return;busy=true;
  for(const k of [...S.dirty]){const i=k.indexOf('/'),kind=k.slice(0,i),id=k.slice(i+1);
   const data=kind==='days'?S.days[id]:kind==='meals'?S.meals.find(m=>m.id===id):S.body.find(b=>b.date===id);
@@ -611,7 +611,9 @@ async function flush(){if(!db||!navigator.onLine||busy)return;busy=true;
 async function pull(){try{for(const kind of ['days','meals','body']){const snap=await db.collection(kind).get();if(snap.metadata&&snap.metadata.fromCache)continue;for(const d of snap.docs){const v={...d.data()};
   if(kind==='days'){if(!S.days[d.id])S.days[d.id]=v}else if(kind==='meals'){if(!S.meals.some(m=>m.id===d.id))S.meals.push(v)}else if(!S.body.some(b=>b.date===d.id))S.body.push(v)}}save();route()}catch(e){}}
 addEventListener('online',()=>{setSync();flush();estState()});addEventListener('offline',()=>{setSync();estState()});
-const use=n=>{try{return window.claude&&window.claude.use?window.claude.use(n):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+// No cloud sync or photo estimation service is connected yet, so both stay off
+// and everything is kept on this device.
+const use=n=>Promise.resolve(null);
 use('db').then(x=>{db=x;setSync();if(db){pull().then(flush)}}).catch(()=>{});
 use('sample').then(x=>{sample=x;estState()}).catch(()=>{});
 
