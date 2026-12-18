@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------
+# Rep: only general, shareable app files belong in this repo.
+# Anything personal stays on the phone or in the local folder.
+# ---------------------------------------------------------------
+
+# Secrets: API keys, tokens, environment files
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+**/secrets.*
+*credentials*.json
+
+# Personal data: workout logs, food logs, body scans, exports
+private/
+personal/
+data/
+exports/
+backups/
+*.rep.json
+rep-export*
+
+# Personal photos (meal photos, progress photos, screenshots).
+# App illustrations live in img/ as .webp, which stays tracked.
+*.jpg
+*.jpeg
+*.JPG
+*.JPEG
+*.heic
+*.HEIC
+*.png
+*.PNG
+*.mov
+*.MOV
+*.mp4
+
+# Raw generated frames before they are reviewed and added to img/
+frames/
+frames.zip
+
+# Tooling and OS clutter
+node_modules/
+__pycache__/
+.venv/
+.DS_Store
+Thumbs.db
+*.log

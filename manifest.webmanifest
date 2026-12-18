@@ -1,0 +1,11 @@
+{
+  "name": "Rep",
+  "short_name": "Rep",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#111111"
+}
