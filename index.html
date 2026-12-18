@@ -218,6 +218,9 @@ th{color:var(--soft);font-weight:600}
    <div class="acts"><button class="btn" type="button" id="copy">کپی خلاصه</button></div>
    <p class="muted">همه‌چیز روی همین دستگاه ذخیره می‌شه. با دکمه‌ی کپی می‌تونی خلاصه رو هر جا که خواستی بفرستی.</p>
    <div class="hist" id="hist"></div>
+   <h2 style="font-size:24px">پشتیبان</h2>
+   <p class="lead">همه‌ی اطلاعاتت، یعنی تمرین‌ها، غذاها با عکس‌هاشون و اسکن‌های بدن، توی یه فایل ذخیره می‌شه که خودت نگهش می‌داری، مثلاً توی Files یا iCloud Drive. کلید Gemini توی این فایل نیست. روی گوشی جدید با «برگردوندن پشتیبان» همه‌چیز برمی‌گرده.</p>
+   <div class="acts"><button class="btn pri" type="button" id="bkOut">ذخیره‌ی پشتیبان</button><label class="btn" for="bkIn">برگردوندن پشتیبان</label><input type="file" id="bkIn" accept="application/json,.json" hidden></div>
   </div>
  </section>
 
@@ -657,6 +660,33 @@ function summary(){const lines=['Rep calibration log (start '+START+')'];for(con
   if(d.feel)lines.push('  Feel: '+d.feel);if(d.note)lines.push('  Note: '+d.note)}
  return lines.join('\n')}
 $('#copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(summary());toast('کپی شد')}catch(e){toast('کپی نشد')}});
+
+/* ---------- backup: export / import ----------
+   Everything on this device (days, meals with photos, body scans, model
+   choice) goes into one JSON file that the person keeps. The API key is
+   never included. Nothing is uploaded anywhere. */
+async function makeBackup(){
+ const images={};
+ for(const m of S.meals){if(!m.hasImg)continue;const b=await iget(m.id);if(b)images[m.id]={type:b.type||'image/jpeg',data:await b64(b)}}
+ return {app:'rep',version:1,exported:new Date().toISOString(),data:{days:S.days,meals:S.meals,body:S.body},settings:{model:G.model},images};
+}
+$('#bkOut').addEventListener('click',async()=>{
+ const btn=$('#bkOut');btn.disabled=true;
+ try{const json=JSON.stringify(await makeBackup());const name=`rep-backup-${TODAY}.json`;
+  const file=new File([json],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});toast('پشتیبان آماده شد');return}catch(e){if(e&&e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('فایل پشتیبان ذخیره شد');
+ }catch(e){toast('پشتیبان ساخته نشد')}finally{btn.disabled=false}});
+$('#bkIn').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ let bk;try{bk=JSON.parse(await f.text())}catch(err){toast('این فایل پشتیبان Rep نیست');return}
+ if(!bk||bk.app!=='rep'||!bk.data||typeof bk.data.days!=='object'){toast('این فایل پشتیبان Rep نیست');return}
+ if(!confirm('اطلاعات فعلی این دستگاه با فایل پشتیبان جایگزین بشه؟'))return;
+ for(const m of S.meals)if(m.hasImg)await idel(m.id);
+ S.days=bk.data.days||{};S.meals=Array.isArray(bk.data.meals)?bk.data.meals:[];S.body=Array.isArray(bk.data.body)?bk.data.body:[];S.dirty=[];save();
+ for(const [id,im] of Object.entries(bk.images||{})){try{const bin=atob(im.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await iput(id,new Blob([u],{type:im.type||'image/jpeg'}))}catch(err){}}
+ if(bk.settings&&bk.settings.model){G.model=String(bk.settings.model);gSave();gInfo()}
+ route();toast('اطلاعات برگردونده شد');estimateQueue()});
 
 /* ---------- words ---------- */
 const W1=[['Set','ست؛ یه دور تکرارها'],['Rep','تکرار'],['Rest','استراحت'],['Warm-up','گرم کردن'],['Dumbbell','دمبل'],['Barbell','هالتر'],['Plates','وزنه‌های صفحه‌ای'],['Cable machine','دستگاه سیم‌کش'],['Bench','نیمکت'],['Form','فرم و تکنیک حرکت'],['Body fat %','درصد چربی بدن'],['Skeletal muscle mass','توده‌ی عضلانی']];

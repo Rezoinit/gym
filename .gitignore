@@ -21,6 +21,7 @@ exports/
 backups/
 *.rep.json
 rep-export*
+rep-backup*
 
 # Personal photos (meal photos, progress photos, screenshots).
 # App illustrations live in img/ as .webp, which stays tracked.

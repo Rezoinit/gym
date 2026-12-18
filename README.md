@@ -26,7 +26,8 @@ Everything personal stays **on the device** where the app is used:
 | Meal photos | the browser's IndexedDB on the phone |
 | Gemini API key | pasted once in the app (Food → settings), saved in the phone's `localStorage`, never in code |
 | Other API keys (for scripts) | an environment variable or a local `.env`, never in code |
-| Exports, backups, raw generated frames | a local folder such as `private/` or `frames/`, ignored by git |
+| Backups (History → Backup) | a `rep-backup-*.json` file you keep, e.g. in Files or iCloud Drive; it holds days, meals with photos and body scans, never the API key |
+| Raw generated frames | a local folder such as `frames/`, ignored by git |
 
 `.gitignore` blocks keys, `.env` files, personal data folders and photo formats
 (`.jpg`, `.png`, `.heic` and so on). App illustrations are kept as `.webp` in `img/`
