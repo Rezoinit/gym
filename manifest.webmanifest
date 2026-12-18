@@ -1,8 +1,8 @@
 {
   "name": "Rep",
   "short_name": "Rep",
-  "lang": "fa",
-  "dir": "rtl",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

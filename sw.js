@@ -1,6 +1,6 @@
 // Offline cache for the Rep app shell. Only public app files are cached here;
 // the person's own data lives in the browser's localStorage and IndexedDB.
-const CACHE = 'rep-v1';
+const CACHE = 'rep-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'img/squat-a.webp', 'img/squat-b.webp'];
 
 self.addEventListener('install', e => {
